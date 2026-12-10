@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { Prisma, type EventStatus, type GuestAccess } from '@prisma/client'
 import { prisma } from '../../lib/prisma'
 import { requireUser, type CurrentUser } from '../../lib/auth'
-import { formString, normalizeEmail } from '../../lib/form'
+import { formString, formText, normalizeEmail } from '../../lib/form'
 import { canCreateEvents, canManageEvent } from '../../lib/permissions'
 import { loadEventForUser } from '../../lib/events/store'
 import { allowedStatusChanges, DEFAULT_EVENT_OPTIONS, parseEventForm, parseEventOptions, parseGuestAlertOptions, type EventFields, type EventOptions } from '../../lib/events/settings'
@@ -19,6 +19,7 @@ import { daysBetween, shiftDays, utcToZonedDate } from '../../lib/timezone'
 import { accessCodeConfigured, accessCodeHmac, displayLinkConfigured, validateAccessCode } from '../../lib/guest/tokens'
 import { linkedRsvpEventId, REMOTE_ID, rsvpConfigured } from '../../lib/rsvp/token'
 import { linkedShiftsEventId, parseShiftsLink, shiftsConfigured } from '../../lib/shifts/token'
+import { linkedTickerIds, MAX_TICKERS, parseTickerLinks, tickerConfig } from '../../lib/ticker/config'
 
 // Die Berechtigung prüft JEDE Aktion selbst (über loadEventForUser -> eventLevel), nie nur die Seite.
 // owner: Besitzer*in oder Admin - Einstellungen, Schalter, Status, Freigaben, Löschen (canManageEvent).
@@ -262,6 +263,30 @@ export async function updateGuestAccess(_previous: FormState, formData: FormData
     return { errors: [], message: `Gespeichert. Der Zugangscode lautet „${code}“ – notiere ihn jetzt, er wird nicht noch einmal angezeigt.` }
   }
   return { errors: [], message: changed ? 'Zugang gespeichert.' : 'Keine Änderung.' }
+}
+
+/**
+ * Verknüpfte Live-Ticker (ticker/docs/KONZEPT.md Abschnitt 6.1): Links aus der Verwaltung der Ticker, einer je Zeile.
+ * Gemeldet wird erst, wenn auch der Ticker dieses Event als Quelle eingetragen hat (sonst lehnt er ab). Leer = lösen.
+ * Nur owner, wie Schichten.
+ */
+export async function updateTickerLinks(_previous: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser('/admin/events')
+  const event = await loadEventForUser(formString(formData, 'eventId', 50), user)
+  if (!event || !canManageEvent(event.level)) redirect('/admin/events')
+  const config = tickerConfig()
+  if (!config) return { errors: ['Live-Ticker: Auf dem Server fehlen TICKER_SECRET bzw. TICKER_BASE_URL (siehe .env.example).'] }
+  const parsed = parseTickerLinks(formText(formData, 'tickerUrls', 3000), config.origin)
+  if ('invalid' in parsed) return { errors: [`Live-Ticker: „${parsed.invalid}“ ist kein Link aus der Verwaltung eines Tickers (…/admin/ticker/<id>).`] }
+  if (parsed.ids.length > MAX_TICKERS) return { errors: [`Live-Ticker: höchstens ${MAX_TICKERS}.`] }
+  const current = linkedTickerIds(event.tickerLinks)
+  if (current.length === parsed.ids.length && current.every((id, i) => id === parsed.ids[i])) return { errors: [], message: 'Keine Änderung.' }
+  await prisma.event.update({ where: { id: event.id }, data: { tickerLinks: parsed.ids.length > 0 ? { tickerIds: parsed.ids } : Prisma.DbNull } })
+  revalidatePath(`/admin/events/${event.id}`, 'layout')
+  return {
+    errors: [],
+    message: parsed.ids.length > 0 ? 'Gespeichert. Der Ticker nimmt Meldungen an, sobald dort unter „Quellen“ dieses Event eingetragen ist.' : 'Verknüpfung gelöst.'
+  }
 }
 
 /**

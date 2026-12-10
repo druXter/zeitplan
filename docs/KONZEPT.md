@@ -259,6 +259,15 @@ das Zeitplan-Tool. **Entschieden:** Vorher werden die Anbindungen in rsvp-app ve
 mit Typ, Adresse, Secret; Seating wird darauf umgestellt, ohne dass sich sein Vertrag ändert). Das ist eine eigene
 Aufgabe im rsvp-app-Repo (Phase 7a).
 
+### 8a. Live-Ticker (2026-12-10)
+
+Der Zeitplan ist die erste Quelle des Live-Tickers (ticker `docs/KONZEPT.md` Abschnitt 6, dort Phase 2). Er meldet nach
+jeder Live-Aktion, was Gäste ohnehin sehen - Beginn, Ende, Ausfall, Zurückstellen und Einschub öffentlicher Punkte
+sowie Durchsagen -, über den Vertrag `ticker-event` aus suite-kit (Push nach der Antwort, 5 Sekunden, keine
+Wiederholung). Verknüpfen auf beiden Seiten; eigenes Secret `TICKER_SECRET`. Verspätungen meldet er nicht. Umsetzung
+und Regeln: README „Anbindung an den Live-Ticker“, `app/lib/ticker/`. Seit derselben Version kommen Polling-Hook
+(`usePolledView`), Uhr und Wake Lock der Tafel aus `suite-kit/ui`.
+
 ---
 
 ## 9. Datenmodell (Entwurf)

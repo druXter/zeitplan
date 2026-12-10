@@ -1,9 +1,9 @@
 'use client'
 
-import { useSyncExternalStore } from 'react'
+import { BoardClock, useWakeLock } from 'suite-kit/ui'
 import type { GuestPayload, GuestPayloadItem } from '../../lib/guest/payload'
 import { timelineSections } from '../../lib/timeline'
-import { formatClock, formatItemClock } from '../../lib/timezone'
+import { formatItemClock } from '../../lib/timezone'
 import { ConnectionNote, formatDelay } from '../guest-timeline'
 import { useGuestView } from '../use-guest-view'
 import AnnouncementBanner from '../announcement-banner'
@@ -17,6 +17,8 @@ import AnnouncementBanner from '../announcement-banner'
 export default function Board({ slug, initial, etag, remember, displayKey }: {
   slug: string; initial: GuestPayload; etag: string; remember: boolean; displayKey?: string
 }) {
+  // Bildschirm bleibt an (Screen Wake Lock, suite-kit), wo der Browser es kann.
+  useWakeLock()
   const { payload, connection } = useGuestView(slug, initial, etag, remember, displayKey)
   const { event } = payload
   const sections = timelineSections(payload.items, item => item.status, item => Date.parse(item.shownStart))
@@ -35,7 +37,7 @@ export default function Board({ slug, initial, etag, remember, displayKey }: {
     <div data-board className="fixed inset-0 z-50 bg-slate-950 text-white flex flex-col overflow-hidden px-[4vw] py-[3.5vh] gap-[2.5vh]">
       <header className="flex items-baseline justify-between gap-[3vw] shrink-0">
         <h1 className="text-[4.5vh] font-bold leading-tight truncate">{event.title}</h1>
-        <Clock timezone={event.timezone} />
+        <BoardClock timezone={event.timezone} className="shrink-0 text-[7vh] font-bold tabular-nums leading-none" />
       </header>
 
       {!connection.gone && <AnnouncementBanner announcement={payload.announcement} timezone={event.timezone} board />}
@@ -107,17 +109,3 @@ function Row({ item, clock, showTrack }: { item: GuestPayloadItem; clock: (iso: 
   )
 }
 
-/** Uhr in der Zeitzone des Events. Erst im Browser (der Server kennt die Uhrzeit beim Anzeigen nicht). */
-function subscribeClock(onChange: () => void) {
-  const timer = setInterval(onChange, 1000)
-  return () => clearInterval(timer)
-}
-
-function Clock({ timezone }: { timezone: string }) {
-  const minute = useSyncExternalStore(subscribeClock, () => Math.floor(Date.now() / 60_000), () => null)
-  return (
-    <p aria-label="Uhrzeit" className="shrink-0 text-[7vh] font-bold tabular-nums leading-none">
-      {minute === null ? '' : formatClock(new Date(minute * 60_000), timezone)}
-    </p>
-  )
-}

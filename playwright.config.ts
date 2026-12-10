@@ -3,9 +3,11 @@ import { defineConfig, devices } from '@playwright/test'
 import { SMTP_PORT } from './tests/e2e/mail-server'
 import { SUITE_TOOLS, TEST_SUITE_IDPS, TEST_SUITE_TRUSTED_APPS, TEST_ZEITPLAN_SIGNING_KEY } from './tests/e2e/suite-server'
 import { RSVP_ORIGIN, TEST_RSVP_TIMELINE_SECRET } from './tests/e2e/rsvp-server'
+import { TEST_TICKER_SECRET, TICKER_ORIGIN } from './tests/e2e/ticker-server'
 
 // Anbindung an Schichten (app/lib/shifts/token.ts): eigenes Secret; unter dem Origin läuft nichts - Schichten ruft
 // Zeitplan ab, nicht umgekehrt (tests/e2e/shifts.spec.ts spielt die Anfragen selbst).
+
 export const TEST_SHIFTS_SECRET = 'e2e-zeitplan-shifts-secret-0123456789abc'
 export const TEST_SHIFTS_BASE_URL = 'http://127.0.0.1:3111'
 
@@ -65,6 +67,9 @@ const SERVER_ENV: Record<string, string> = {
   RSVP_APP_BASE_URL: RSVP_ORIGIN,
   SHIFTS_SECRET: TEST_SHIFTS_SECRET,
   SHIFTS_BASE_URL: TEST_SHIFTS_BASE_URL,
+  // Live-Ticker (app/lib/ticker): Test-Doppel aus tests/e2e/ticker-server.ts schreibt die Meldungen mit.
+  TICKER_SECRET: TEST_TICKER_SECRET,
+  TICKER_BASE_URL: TICKER_ORIGIN,
   // Push (Vorwarnung fürs Team): Die Tests legen Abos mit Endpunkten beim Test-Push-Dienst (tests/e2e/push-server.ts) an.
   VAPID_PUBLIC_KEY: TEST_VAPID_PUBLIC_KEY,
   VAPID_PRIVATE_KEY: TEST_VAPID_PRIVATE_KEY,

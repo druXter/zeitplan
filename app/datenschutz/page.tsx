@@ -11,7 +11,8 @@ import Link from 'next/link'
 // Zugang über eine Zusage in rsvp-app; Abruf der Programmpunkte durch Schichten; Durchsagen, Protokollnotizen und
 // Rückblick als CSV; Orte mit Adresse und Routen-Link, Zuständige je Punkt, Team-Link für Dienstleister, Druckansichten;
 // Vorwarnung fürs Team per Push mit Push-Abo, Einstellung und Versandprotokoll; Protokoll von Sitzungen aus rsvp-app im
-// Rückblick, nur angezeigt; Erinnerungen für Gäste per Push mit Push-Abo ohne Namen, gebunden an den Zugang).
+// Rückblick, nur angezeigt; Erinnerungen für Gäste per Push mit Push-Abo ohne Namen, gebunden an den Zugang; Meldungen
+// öffentlicher Punkte und Durchsagen an verknüpfte Live-Ticker).
 //
 // Liest Verantwortlichen- und Infrastruktur-Angaben zur Laufzeit aus der (nicht
 // versionierten) .env, analog zu app/impressum/page.tsx - force-dynamic verhindert, dass
@@ -303,6 +304,13 @@ export default function DatenschutzPage() {
             <strong>Schichten:</strong> Ist ein Ablauf mit einem Event in der Anwendung „Schichten“ (Dienste für
             Helfer*innen) verknüpft, ruft diese die Programmpunkte ab – Titel, Spur und (voraussichtliche) Zeiten, ohne
             geheime Punkte, Notizen, Orte und ohne personenbezogene Daten.
+          </p>
+          <p className="mt-2">
+            <strong>Live-Ticker:</strong> Ist ein Event mit einem Live-Ticker verknüpft, meldet es diesem, wenn ein für
+            Gäste sichtbarer Programmpunkt beginnt, endet, ausfällt, zurückgestellt oder eingeschoben wird (Titel, Zeiten,
+            ggf. der Grund des Ausfalls), und den Text von Durchsagen. Der Ticker veröffentlicht daraus Beiträge nach
+            seinen eigenen Einstellungen. Team-Punkte, geheime Punkte, Notizen, Orte und personenbezogene Daten gehen
+            nicht an den Ticker.
           </p>
           <p className="mt-2">
             <strong>Andere Tools der Suite:</strong> Meldest du dich über ein anderes Tool an oder mit deinem Konto von hier

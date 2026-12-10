@@ -194,6 +194,10 @@ model Event {
   // Verknüpfung mit einem Event in Schichten ({ shiftsEventId }, app/lib/shifts/token.ts): Schichten ruft die
   // Prognose der Programmpunkte ab, damit Schichten Punkten folgen können. Beide Seiten tragen die andere id ein.
   shiftsLink Json?
+  // Verknüpfte Live-Ticker ({ tickerIds: [...] }, app/lib/ticker/config.ts): Beginn, Ende, Entfall und Einschub
+  // öffentlicher Punkte sowie Durchsagen gehen als Ereignisse an diese Ticker (Vertrag ticker-event aus suite-kit).
+  // Beide Seiten tragen die andere ein; der Ticker nimmt nur Ereignisse von Events an, die er selbst eingetragen hat.
+  tickerLinks Json?
 
   // Durchsage an Gäste und Tafel (Idee L15, app/lib/guest/announcement.ts): höchstens eine zur Zeit, aus der
   // Live-Steuerung. announcementAt kennzeichnet sie (Entfernen nennt sie, damit keine neuere verschwindet),

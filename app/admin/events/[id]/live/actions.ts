@@ -16,6 +16,8 @@ import {
   applyPatches, endIfOver, freezeOriginalPlan, liveTransaction, LiveRefused, logAction, readRecords, restoreRecords
 } from '../../../../lib/live/store'
 import { ANNOUNCEMENT_LIMITS, announcementUntil } from '../../../../lib/guest/announcement'
+import { agendaEvents, announcementEvent, type AgendaInfo, type TickerEventInput } from '../../../../lib/ticker/events'
+import { notifyTickers } from '../../../../lib/ticker/notify'
 
 // Live-Steuerung (docs/KONZEPT.md Abschnitt 3). EINE Action für alle Knöpfe der Live-Seite, damit jede Aktion
 // dieselben Prüfungen durchläuft:
@@ -24,7 +26,8 @@ import { ANNOUNCEMENT_LIMITS, announcementUntil } from '../../../../lib/guest/an
 //   - Einschub und Entfernen nur mit Recht (canAddRemoveItems: Moderator*innen brauchen den Schalter)
 //   - Zeit ist IMMER die Serverzeit (new Date() hier) - das Formular liefert höchstens "vor N Minuten"
 // Die Regeln selbst kommen aus dem Kern (applyLiveCommand, swapAdjacent, insertAfter). Jede Änderung landet mit
-// Vorher/Nachher im Verlauf (LiveAction) - Grundlage für Rückgängig.
+// Vorher/Nachher im Verlauf (LiveAction) - Grundlage für Rückgängig. Was Gäste davon sehen, geht danach an verknüpfte
+// Live-Ticker (app/lib/ticker, nach der Antwort).
 
 const COMMANDS = ['advance', 'start', 'end', 'delay', 'ontime', 'defer', 'cancel', 'restore', 'requeue', 'swap', 'insert', 'remove', 'undo', 'golive', 'endevent'] as const
 type Command = (typeof COMMANDS)[number]
@@ -53,8 +56,10 @@ export async function liveCommand(formData: FormData) {
   if (await endIfOver(event, now)) back({ error: 'not-live' })
 
   let outcome: Outcome
+  let tickerEvents: TickerEventInput[] = []
   try {
     outcome = await liveTransaction(event.id, async tx => {
+      tickerEvents = []
       const current = await tx.event.findUniqueOrThrow({ where: { id: event.id }, select: { status: true } })
 
       if (command === 'golive') {
@@ -71,8 +76,13 @@ export async function liveCommand(formData: FormData) {
         return { ended: true }
       }
 
-      const { items } = await loadPlan(event.id, user.id, tx)
+      const { items, tracks } = await loadPlan(event.id, user.id, tx)
       const byId = new Map(items.map(item => [item.id, item]))
+      // Für den Ticker: nur, was Gäste sehen (Punkt und Spur öffentlich).
+      const publicTracks = new Set(tracks.filter(t => t.visibility === 'PUBLIC').map(t => t.id))
+      const tickerInfo: Record<string, AgendaInfo> = Object.fromEntries(items.map(item => [item.id, {
+        title: item.title, public: item.visibility === 'PUBLIC' && publicTracks.has(item.trackId), plannedDurationMin: item.plannedDurationMin
+      }]))
       /** Punkt muss existieren und für das Konto sichtbar sein (SECRET) - sonst wie "gibt es nicht" bzw. verboten. */
       const visible = (id: string | null): PlanItem | null => {
         if (id === null) return null
@@ -104,6 +114,14 @@ export async function liveCommand(formData: FormData) {
         await restoreRecords(tx, event.id, before.items, currentRecords)
         const marked = await tx.liveAction.updateMany({ where: { id: action.id, undoneAt: null }, data: { undoneAt: now, undoneById: user.id } })
         if (marked.count !== 1) throw new LiveRefused('undone')
+        // Entfernte Punkte, die wiederkommen, kennt nur ihre Momentaufnahme.
+        for (const [id, record] of Object.entries(before.items)) {
+          const content = record?.content
+          if (!tickerInfo[id] && content) {
+            tickerInfo[id] = { title: content.title, public: content.visibility === 'PUBLIC' && publicTracks.has(record.trackId), plannedDurationMin: content.plannedDurationMin }
+          }
+        }
+        tickerEvents = agendaEvents({ undo: true, before: currentRecords, after: before.items, info: tickerInfo, now })
         return { undone: true }
       }
 
@@ -200,6 +218,14 @@ export async function liveCommand(formData: FormData) {
       await applyPatches(tx, event.id, patches)
       if (removed) await tx.item.delete({ where: { id: removed } })
       const after = await readRecords(tx, event.id, ids, withContent)
+      if (created) {
+        const visibility = formString(formData, 'visibility', 10)
+        tickerInfo[created.id] = {
+          title: cleanText(formString(formData, 'title', PLAN_LIMITS.titleMax * 2)), plannedDurationMin: formInt(formData, 'durationMin'),
+          public: visibility === 'PUBLIC' && publicTracks.has(formString(formData, 'trackId', 50))
+        }
+      }
+      tickerEvents = agendaEvents({ undo: false, before, after, info: tickerInfo, now })
       const actionId = await logAction(tx, {
         eventId: event.id, actorId: user.id, type, itemId: meta.ids.find(id => id !== null && id !== removed) ?? null,
         before: { items: before, meta }, after: { items: after, meta }
@@ -210,6 +236,7 @@ export async function liveCommand(formData: FormData) {
     if (error instanceof LiveRefused) outcome = { error: error.reason }
     else throw error
   }
+  if (!('error' in outcome)) notifyTickers(event, tickerEvents)
 
   if ('error' in outcome) back({ error: outcome.error })
   if ('undone' in outcome) back({ undone: '1' })
@@ -267,5 +294,8 @@ export async function announce(formData: FormData) {
     if (error instanceof LiveRefused) back({ error: error.reason })
     throw error
   }
+  // Durchsagen sehen Gäste bei veröffentlichten und laufenden Events - also auch verknüpfte Ticker (nach der Antwort).
+  // Das Entfernen meldet nichts: Was gesagt wurde, bleibt im Ticker stehen.
+  if (outcome === 'announced') notifyTickers(event, [announcementEvent(text, now)])
   back({ [outcome]: '1' })
 }

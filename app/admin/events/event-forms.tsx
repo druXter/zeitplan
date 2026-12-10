@@ -2,7 +2,7 @@
 'use client'
 
 import { useActionState, useState } from 'react'
-import { createEvent, duplicateEvent, importEvent, updateEventOptions, updateEventSettings, updateGuestAccess, updateGuestAlerts, updateShiftsLink, type FormState } from './actions'
+import { createEvent, duplicateEvent, importEvent, updateEventOptions, updateEventSettings, updateGuestAccess, updateGuestAlerts, updateShiftsLink, updateTickerLinks, type FormState } from './actions'
 import { suggestSlug, SLUG_MAX_LENGTH } from '../../lib/slugs'
 import { DESCRIPTION_MAX_LENGTH, GUEST_ALERT_LEAD_CHOICES, GUEST_ALERT_MODE_LABELS, GUEST_SHIFT_CHOICES, OPTION_BOUNDS, TITLE_MAX_LENGTH, type EventOptions, type GuestAlertOptions } from '../../lib/events/settings'
 import { buttonClass, hintClass, inputClass, labelClass, SubmitButton, CopyableField, Notice } from '../../ui/kit'
@@ -400,6 +400,28 @@ export function ShiftsLinkForm({ eventId, shiftsUrl, origin }: { eventId: string
         </p>
       </div>
       <SubmitButton disabled={pending}>Verknüpfung speichern</SubmitButton>
+    </form>
+  )
+}
+
+/** Verknüpfte Live-Ticker: Links aus deren Verwaltung, einer je Zeile; Link dieses Events zum Eintragen im Ticker. */
+export function TickerLinksForm({ eventId, tickerUrls, origin, ownLink }: { eventId: string; tickerUrls: string; origin: string; ownLink: string }) {
+  const [state, action, pending] = useActionState(updateTickerLinks, null)
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="eventId" value={eventId} />
+      <Feedback state={state} />
+      <div>
+        <label htmlFor="ticker-urls" className={labelClass}>Links der Ticker (einer je Zeile)</label>
+        <textarea id="ticker-urls" name="tickerUrls" rows={2} defaultValue={tickerUrls} className={input} placeholder={`${origin}/admin/ticker/…`} />
+        <p className={hintClass}>
+          Aus der Verwaltung des Tickers (Reiter „Quellen“). Dort umgekehrt den Link dieses Events eintragen:{' '}
+          <code className="select-all break-all">{ownLink}</code>. Der Ticker bekommt dann, wenn ein öffentlicher Punkt
+          beginnt, endet, ausfällt, zurückgestellt oder eingeschoben wird, und die Durchsagen – keine Team- oder geheimen
+          Punkte, keine Notizen, Orte oder Namen.
+        </p>
+      </div>
+      <SubmitButton disabled={pending}>Ticker speichern</SubmitButton>
     </form>
   )
 }

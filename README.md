@@ -375,6 +375,25 @@ Helfer\*innen und Schichtleitung dort die neue Zeit; ändert sich der Plan, vers
 * **Vertrag** (`app/lib/shifts/token.ts`, Gegenstück in Schichten `app/lib/timeline/token.ts`): Format wie alle Verträge
   der Suite; feste Prüfnachrichten in beiden Repos (`tests/unit/shifts-token.test.ts`).
 
+### Anbindung an den Live-Ticker (Ablauf und Durchsagen im Ticker)
+
+Optional. Der [Live-Ticker](https://github.com/druXter/ticker) begleitet einen Anlass mit kurzen Beiträgen; ein Event
+kann ihm melden, was Gäste ohnehin sehen. Den Text der Beiträge formuliert der Ticker (ticker `docs/KONZEPT.md`
+Abschnitt 6).
+
+* **Einrichten:** In beiden `.env` dasselbe, eigene Secret: hier `TICKER_SECRET`, im Ticker `TIMELINE_TICKER_SECRET`
+  (mindestens 32 Zeichen); hier `TICKER_BASE_URL`, dort `TIMELINE_BASE_URL`. Dann **beide Seiten verknüpfen:** hier in
+  den Einstellungen des Events im Abschnitt „Live-Ticker“ den Link aus der Verwaltung des Tickers eintragen (einer je
+  Zeile, höchstens fünf), dort unter „Quellen“ den Link dieses Events (`/admin/events/<id>`). Der Ticker nimmt nur
+  Meldungen von Events an, die er selbst eingetragen hat.
+* **Was gemeldet wird** (`app/lib/ticker/events.ts`, nur Punkte, die Gäste sehen - Punkt und Spur öffentlich): Beginn,
+  Ende (mit geplanter und tatsächlicher Dauer), Ausfall mit Grund, Zurückstellen, Einschub, dazu jede Durchsage.
+  Verspätungen nicht (bei jeder Prognose-Änderung käme ein Beitrag). Rückgängig und „doch nicht ausgefallen“ nehmen die
+  Meldung zurück. Keine Team- oder geheimen Punkte, keine Notizen, Orte, Beschreibungen oder Namen.
+* **Versand** (`app/lib/ticker/notify.ts`): nach der Antwort (`after`), höchstens 5 Sekunden je Meldung, ohne
+  Wiederholung - ein langsamer oder fehlender Ticker hält die Live-Steuerung nie auf. Was nicht ankommt, trägt das Team
+  im Ticker nach (dort steht „zuletzt gemeldet“). Vertrag `ticker-event` aus suite-kit (ab v0.18.0).
+
 ## Ansichten
 
 | Ansicht | Adresse | Für |
@@ -714,7 +733,9 @@ npm test            # Unit-Tests (vitest): gemeinsame Regeln der Suite (suite-ki
                     # kürzbare Punkte und „Was wäre wenn“ (tests/unit/schedule), Vorwarnung (tests/unit/alerts.test.ts:
                     # Fenster, Prognose statt Plan, MINE/ALL, SECRET, einmalig und neu nach Verschiebung, Text),
                     # Erinnerungen für Gäste (tests/unit/guest-alerts.test.ts: markiert/alle, nie TEAM, gezeigte
-                    # Zeit, einmalig, "Neue Zeit" nur live ab Schwelle, Text ohne Notiz, Abo nur mit gültigem Zugang)
+                    # Zeit, einmalig, "Neue Zeit" nur live ab Schwelle, Text ohne Notiz, Abo nur mit gültigem Zugang),
+                    # Meldungen an den Live-Ticker (tests/unit/ticker-events.test.ts: Übergänge, nur öffentliche
+                    # Punkte, Rücknahme, Links der Ticker)
 npm run test:e2e    # Playwright gegen eine frisch gebaute Instanz auf http://127.0.0.1:3801
 npm run test:load   # Lasttest: 200 pollende Gäste gegen eine eigene Instanz (vorher npm run build, siehe unten)
 npm run build
@@ -905,6 +926,7 @@ Siehe `.env.example` (mit Erklärungen). Kurzüberblick:
 | `ACCESS_CODE_SECRET` | Schlüssel für Zugangscodes (HMAC), mindestens 32 Zeichen; leer = kein Zugang per Code |
 | `DISPLAY_LINK_SECRET`, `DISPLAY_LINK_SECRET_PREVIOUS` | Schlüssel für Tafel-Links geschützter Events und Team-Links für Dienstleister; der vorherige hält alte Links beim Wechsel gültig; leer = kein Tafel- und kein Team-Link |
 | `SHIFTS_SECRET`, `SHIFTS_BASE_URL` | optional: Anbindung an Schichten (eigenes Secret, dort `TIMELINE_SHIFTS_SECRET`), mindestens 32 Zeichen |
+| `TICKER_SECRET`, `TICKER_BASE_URL` | optional: Anbindung an den Live-Ticker (eigenes Secret, dort `TIMELINE_TICKER_SECRET`), mindestens 32 Zeichen |
 | `RSVP_TIMELINE_SECRET` | optional: eigenes Secret der Anbindung an rsvp-app (dort `TIMELINE_SECRET`), mindestens 32 Zeichen; leer = kein Zugang „nur mit Zusage“ |
 | `LIVE_EMBED_ORIGINS` | optional: Seiten, die die Live-Steuerung einbetten dürfen (Sitzungsleitung im Abstimmungstool), durch Leerzeichen oder Komma getrennt, nur `http(s)://host[:port]`; leer = nicht einbettbar |
 | `RSVP_APP_BASE_URL` | optional: Adresse von rsvp-app – nur dorthin fragt der Rückblick nach Anwesenheit und Beschlüssen; leer = kein Protokoll aus rsvp-app |

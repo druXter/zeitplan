@@ -9,7 +9,8 @@ import { accessCodeConfigured, suggestAccessCode } from '../../../../lib/guest/t
 import { linkedRsvpEventId, rsvpConfigured, timelineLinkFor } from '../../../../lib/rsvp/token'
 import { linkedShiftsEventId, shiftsConfigured, shiftsLinkUrl, shiftsOrigin } from '../../../../lib/shifts/token'
 import { deleteEvent, shareEvent, unshareEvent } from '../../actions'
-import { EventOptionsForm, EventSettingsForm, GuestAccessForm, GuestAlertsForm, ShiftsLinkForm } from '../../event-forms'
+import { EventOptionsForm, EventSettingsForm, GuestAccessForm, GuestAlertsForm, ShiftsLinkForm, TickerLinksForm } from '../../event-forms'
+import { linkedTickerIds, tickerAdminUrl, tickerConfig } from '../../../../lib/ticker/config'
 import { GUEST_ALERT_MODE_LABELS } from '../../../../lib/events/settings'
 import { isPushConfigured } from '../../../../lib/push'
 import { buttonClass, Card, inputClass, SettingsSection, ConfirmForm, Notice } from '../../../../ui/kit'
@@ -45,6 +46,8 @@ export default async function EventSettingsPage({ params, searchParams }: { para
   ])
   const rights = [event.modsMayEditPlan && 'planen', event.modsMayInsert && 'Einschübe'].filter(Boolean).join(', ')
   const shiftsEventId = linkedShiftsEventId(event.shiftsLink)
+  const ticker = tickerConfig()
+  const tickerIds = linkedTickerIds(event.tickerLinks)
 
   return (
     <div className="space-y-3">
@@ -98,6 +101,14 @@ export default async function EventSettingsPage({ params, searchParams }: { para
         <SettingsSection id="schichten" title="Schichten" summary={shiftsEventId ? 'verknüpft' : 'aus'} marker="purple" open={open('schichten')}
           description="Helfer*innen-Schichten in Schichten können Programmpunkten folgen und verschieben sich mit, wenn sich ein Punkt verspätet.">
           <ShiftsLinkForm eventId={event.id} origin={shiftsOrigin()!} shiftsUrl={shiftsEventId ? shiftsLinkUrl(shiftsEventId) ?? '' : ''} />
+        </SettingsSection>
+      )}
+
+      {ticker && (
+        <SettingsSection id="ticker" title="Live-Ticker" summary={tickerIds.length === 0 ? 'aus' : tickerIds.length === 1 ? '1 Ticker' : `${tickerIds.length} Ticker`} marker="pink" open={open('ticker')}
+          description="Ein Live-Ticker kann den Ablauf mitschreiben: Beginnt ein Punkt, fällt er aus oder gibt es eine Durchsage, erscheint dort ein Beitrag.">
+          <TickerLinksForm eventId={event.id} origin={ticker.origin} ownLink={`${baseUrl()}/admin/events/${event.id}`}
+            tickerUrls={tickerIds.map(id => tickerAdminUrl(ticker.origin, id)).join('\n')} />
         </SettingsSection>
       )}
 
